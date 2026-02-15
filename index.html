@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>aegis by Vanila</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Dancing+Script:wght@700&family=Space+Mono&family=Playfair+Display:wght@700&family=Bebas+Neue&family=Caveat:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --accent: #a3e635; --bg: #000; --panel: #0a0a0a; --border: #1a1a1a; }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+        
+        body { background: var(--bg); color: #fff; font-family: 'Inter', sans-serif; overflow: hidden; margin: 0; }
+
+        /* Brand */
+        .brand-container { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
+        .brand-aegis { font-weight: 800; font-size: 8rem; letter-spacing: -0.06em; line-height: 1; }
+        .brand-by { font-family: 'Caveat', cursive; font-size: 3rem; color: #555; margin-bottom: -1rem; }
+        .brand-vanila { font-family: 'Dancing Script', cursive; font-weight: 700; font-size: 8.5rem; letter-spacing: -0.02em; line-height: 1; }
+        
+        /* Navigation */
+        .nav-item { position: relative; cursor: pointer; color: #aaa; transition: color 0.2s; font-size: 14px; }
+        .nav-item:hover { color: #fff; }
+        .nav-item.active { color: #fff; }
+        .nav-item.active::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 100%; height: 2px; background: var(--accent); }
+
+        /* Selection & Handles */
+        .selected-element { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .handle { position: absolute; width: 10px; height: 10px; background: #fff; border: 1.5px solid var(--accent); border-radius: 2px; z-index: 1000; }
+        .handle-nw { top: -8px; left: -8px; cursor: nw-resize; }
+        .handle-n { top: -8px; left: calc(50% - 5px); cursor: n-resize; }
+        .handle-ne { top: -8px; right: -8px; cursor: ne-resize; }
+        .handle-w { top: calc(50% - 5px); left: -8px; cursor: w-resize; }
+        .handle-e { top: calc(50% - 5px); right: -8px; cursor: e-resize; }
+        .handle-sw { bottom: -8px; left: -8px; cursor: sw-resize; }
+        .handle-s { bottom: -8px; left: calc(50% - 5px); cursor: s-resize; }
+        .handle-se { bottom: -8px; right: -8px; cursor: se-resize; }
+
+        .canvas-container { background-image: radial-gradient(#1a1a1a 1px, transparent 1px); background-size: 30px 30px; background-color: #050505; }
+        
+        /* Tools */
+        .tool-btn { 
+            width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; 
+            border-radius: 12px; border: 1px solid var(--border); transition: all 0.2s;
+            background: var(--panel); color: #666; cursor: pointer;
+        }
+        .tool-btn:hover { border-color: var(--accent); color: white; transform: translateY(-2px); background: #111; }
+        .tool-btn.active { background: var(--accent); color: black; border-color: var(--accent); }
+
+        .inspector-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; color: #555; margin-bottom: 12px; display: block; }
+        .inspector-card { background: #0c0c0c; border: 1px solid #161616; padding: 16px; border-radius: 16px; margin-bottom: 16px; }
+
+        .shape-star { clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+
+        .layer-item { padding: 10px 14px; border-radius: 8px; font-size: 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; border: 1px solid transparent; }
+        .layer-item.active { background: var(--accent); color: black; font-weight: 600; }
+
+        /* UI Helpers */
+        .btn-primary { background: var(--accent); color: #000; font-weight: 700; padding: 10px 24px; border-radius: 8px; font-size: 13px; transition: all 0.2s; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(163, 236, 53, 0.4); }
+
+        /* Context Menu */
+        #context-menu { position: fixed; background: #111; border: 1px solid #333; border-radius: 12px; padding: 6px; z-index: 5000; width: 170px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .menu-item { padding: 10px 12px; font-size: 12px; cursor: pointer; border-radius: 6px; display: flex; align-items: center; gap: 10px; transition: all 0.2s; }
+        .menu-item:hover { background: #222; color: var(--accent); }
+
+        /* Smooth Color Wheel */
+        .color-wheel-wrapper { width: 100%; aspect-ratio: 1; position: relative; border-radius: 50%; padding: 4px; background: #222; margin: 10px 0; }
+        .color-wheel { width: 100%; height: 100%; border-radius: 50%; cursor: crosshair; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+        .color-sat-val { width: 100%; height: 16px; margin-top: 12px; border-radius: 8px; cursor: pointer; background: linear-gradient(to right, #000, #fff); border: 1px solid #333; }
+
+        /* Property Tabs */
+        .prop-tab { flex: 1; padding: 8px; font-size: 9px; font-weight: 900; color: #555; text-align: center; cursor: pointer; border-bottom: 2px solid transparent; }
+        .prop-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+        .fill-toggle-btn { flex: 1; padding: 6px; font-size: 9px; font-weight: 800; background: #111; border: 1px solid #222; color: #555; transition: all 0.2s; }
+        .fill-toggle-btn.active { background: #222; color: white; border-color: var(--accent); }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <!-- Main Navigation -->
+    <nav id="global-nav" class="fixed top-0 left-0 right-0 h-20 bg-black z-[1000] flex items-center justify-between px-10 border-b border-white/5">
+        <div class="flex items-center gap-10">
+            <div class="text-2xl font-black italic tracking-tighter text-white">aegis</div>
+            <div class="flex gap-8">
+                <span onclick="switchTab('home')" id="tab-home" class="nav-item active font-medium">Home</span>
+                <span onclick="switchTab('projects')" id="tab-projects" class="nav-item font-medium">Projects</span>
+            </div>
+        </div>
+        <div><button onclick="showProjectCreator()" class="btn-primary">Get Aegis</button></div>
+    </nav>
+
+    <!-- Landing View -->
+    <div id="landing-view" class="fixed inset-0 pt-20 bg-black z-[100] flex flex-col items-center justify-center">
+        <div class="brand-container select-none">
+            <span class="brand-aegis">aegis</span>
+            <span class="brand-by">by</span>
+            <span class="brand-vanila">Vanila</span>
+        </div>
+        <button onclick="showProjectCreator()" class="mt-12 px-12 py-4 bg-white text-black font-bold rounded-full hover:scale-105 transition">Create New Project</button>
+    </div>
+
+    <!-- Projects Browser -->
+    <div id="projects-view" class="hidden fixed inset-0 pt-32 bg-black z-[90] overflow-y-auto px-10">
+        <div class="max-w-6xl mx-auto"><div id="project-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 pb-20"></div></div>
+    </div>
+
+    <!-- Modals -->
+    <div id="onboarding-modal" class="hidden fixed inset-0 z-[2000] flex items-center justify-center bg-black/80 backdrop-blur-xl">
+        <div class="bg-[#0a0a0a] border border-white/10 p-12 rounded-[40px] w-[450px]">
+            <h2 class="text-3xl font-bold mb-2">New Project</h2>
+            <input type="text" id="project-name-input" placeholder="Project Title" class="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 mb-8 text-white outline-none focus:border-[#a3e635]">
+            <div class="flex gap-4">
+                <button onclick="hideProjectCreator()" class="flex-1 text-white/40 font-bold">Cancel</button>
+                <button onclick="createNewProject()" class="flex-1 bg-[#a3e635] text-black font-bold py-4 rounded-2xl">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Editor Interface -->
+    <div id="editor-ui" class="hidden fixed inset-0 z-[1500] bg-black flex flex-col h-screen overflow-hidden">
+        <header class="h-16 border-b border-white/5 bg-black flex items-center justify-between px-6">
+            <div class="flex items-center gap-6">
+                <button onclick="exitEditor()" class="text-white/40 hover:text-white transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-xl font-black italic tracking-tighter text-[#a3e635]">AEGIS</span>
+                    <span id="current-project-display" class="text-[10px] text-white/40 font-bold uppercase tracking-widest border-l border-white/10 pl-4 ml-2">UNTITLED</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-6">
+                <div class="flex items-center bg-white/5 p-1 rounded-lg gap-1">
+                    <button onclick="undo()" title="Undo (Ctrl+Z)" class="p-2 hover:bg-white/10 rounded-md text-white/60"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" stroke-width="2"/></svg></button>
+                    <button onclick="redo()" title="Redo (Ctrl+Y)" class="p-2 hover:bg-white/10 rounded-md text-white/60"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 10h-10a8 8 0 00-8 8v2m18-10l-6 6m6-6l-6-6" stroke-width="2"/></svg></button>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="saveProject()" class="text-[11px] text-white/60 font-bold px-4 hover:text-white transition">SAVE</button>
+                    <button onclick="startImgame()" class="bg-[#a3e635] text-black text-[11px] font-bold px-8 py-2.5 rounded-full">PLAY</button>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 flex overflow-hidden">
+            <!-- Sidebar Tools -->
+            <aside class="w-20 border-r border-white/5 bg-[#050505] flex flex-col items-center py-8 gap-5">
+                <button onclick="addText()" class="tool-btn" title="Add Text"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h7" stroke-width="2"/></svg></button>
+                <button onclick="addShape('rect')" class="tool-btn" title="Rectangle"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 4h16v16H4z" stroke-width="2"/></svg></button>
+                <button onclick="addShape('star')" class="tool-btn" title="Star"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" stroke-width="2"/></svg></button>
+                <button onclick="addButton()" class="tool-btn" title="Button"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 15l-2 5L9 9l11 4-5 2z" stroke-width="2"/></svg></button>
+                <button onclick="triggerImageUpload()" class="tool-btn" title="Image/GIF"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" stroke-width="2"/></svg></button>
+            </aside>
+
+            <!-- Editor Workspace -->
+            <section id="editor-canvas" class="flex-1 canvas-container flex flex-col items-center justify-center relative p-12">
+                <div id="active-slide" class="bg-white relative shadow-[0_40px_100px_rgba(0,0,0,0.6)]" style="width: 800px; height: 450px;" onclick="deselectAll(event)"></div>
+                
+                <div class="absolute bottom-8 flex items-center gap-3 p-4 bg-black/80 backdrop-blur-xl rounded-3xl border border-white/10 shadow-2xl">
+                    <div id="slides-timeline" class="flex gap-3"></div>
+                    <button onclick="addSlide()" class="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-[#a3e635] hover:bg-[#a3e635] hover:text-black">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4v16m8-8H4" stroke-width="2.5"/></svg>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Inspector Panel -->
+            <aside class="w-80 border-l border-white/5 bg-[#080808] flex flex-col h-full overflow-hidden">
+                <div id="inspector-tabs" class="flex border-b border-white/5 bg-black/50">
+                    <div class="prop-tab active" onclick="setTab('style')">STYLE</div>
+                    <div class="prop-tab" onclick="setTab('logic')">LOGIC</div>
+                </div>
+                <div class="flex-1 overflow-y-auto p-6" id="inspector-content"></div>
+                <div class="h-64 border-t border-white/5 bg-[#050505] p-5 flex flex-col">
+                    <span class="inspector-label">Layers</span>
+                    <div id="layers-list" class="flex-1 overflow-y-auto pr-2"></div>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <!-- Hidden Context Menu -->
+    <div id="context-menu" class="hidden">
+        <div class="menu-item" onclick="duplicateObject()"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 7v8a2 2 0 002 2h6M8 7a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" stroke-width="2"/></svg>Duplicate</div>
+        <div class="menu-item text-red-500" onclick="deleteObject()"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-width="2"/></svg>Delete</div>
+    </div>
+
+    <!-- Playback Overlay -->
+    <div id="imgame-overlay" class="hidden fixed inset-0 z-[3000] bg-black flex items-center justify-center">
+        <div id="imgame-stage" class="relative bg-white shadow-2xl overflow-hidden"></div>
+        <button onclick="exitImgame()" class="absolute bottom-12 px-10 py-4 bg-white/10 text-white rounded-full text-[10px] font-bold border border-white/10 backdrop-blur-xl hover:bg-white/20">EXIT PREVIEW</button>
+    </div>
+
+    <input type="file" id="image-upload" accept="image/*" class="hidden" onchange="handleImageUpload(this)">
+
+    <script>
+        const state = {
+            projects: JSON.parse(localStorage.getItem('aegis_v5_projects') || '[]'),
+            currentProject: null,
+            slides: [],
+            currentSlideIndex: 0,
+            selectedId: null,
+            inspectorTab: 'style',
+            history: [],
+            historyIndex: -1,
+            isDragging: false,
+            isResizing: false,
+            dragTarget: null,
+            dragOffset: { x: 0, y: 0 },
+            activePickerEl: null
+        };
+
+        const workspace = document.getElementById('active-slide');
+        const contextMenu = document.getElementById('context-menu');
+
+        // HISTORY ENGINE
+        function recordHistory() {
+            const snapshot = JSON.stringify(state.slides);
+            if (state.historyIndex < state.history.length - 1) {
+                state.history = state.history.slice(0, state.historyIndex + 1);
+            }
+            state.history.push(snapshot);
+            if (state.history.length > 40) state.history.shift();
+            else state.historyIndex++;
+        }
+
+        function undo() {
+            if (state.historyIndex > 0) {
+                state.historyIndex--;
+                state.slides = JSON.parse(state.history[state.historyIndex]);
+                render();
+            }
+        }
+
+        function redo() {
+            if (state.historyIndex < state.history.length - 1) {
+                state.historyIndex++;
+                state.slides = JSON.parse(state.history[state.historyIndex]);
+                render();
+            }
+        }
+
+        // TABS & PROJECT
+        function switchTab(tab) {
+            document.getElementById('landing-view').classList.add('hidden');
+            document.getElementById('projects-view').classList.add('hidden');
+            document.getElementById('tab-home').classList.remove('active');
+            document.getElementById('tab-projects').classList.remove('active');
+            if(tab === 'home') {
+                document.getElementById('landing-view').classList.remove('hidden');
+                document.getElementById('tab-home').classList.add('active');
+            } else {
+                document.getElementById('projects-view').classList.remove('hidden');
+                document.getElementById('tab-projects').classList.add('active');
+                renderProjectList();
+            }
+        }
+
+        function showProjectCreator() { document.getElementById('onboarding-modal').classList.remove('hidden'); }
+        function hideProjectCreator() { document.getElementById('onboarding-modal').classList.add('hidden'); }
+
+        function createNewProject() {
+            const name = document.getElementById('project-name-input').value || "New Project";
+            const newProj = { id: 'aegis_' + Date.now(), name, slides: [{ id: 1, elements: [], bg: '#ffffff' }], updated: new Date().toISOString() };
+            state.projects.unshift(newProj);
+            saveToStorage();
+            loadProject(newProj.id);
+            hideProjectCreator();
+        }
+
+        function loadProject(id) {
+            const p = state.projects.find(x => x.id === id);
+            state.currentProject = p;
+            state.slides = JSON.parse(JSON.stringify(p.slides));
+            state.currentSlideIndex = 0;
+            state.selectedId = null;
+            state.history = [JSON.stringify(state.slides)];
+            state.historyIndex = 0;
+            document.getElementById('editor-ui').classList.remove('hidden');
+            document.getElementById('current-project-display').innerText = p.name;
+            render();
+        }
+
+        function saveProject() {
+            if(!state.currentProject) return;
+            state.currentProject.slides = state.slides;
+            state.currentProject.updated = new Date().toISOString();
+            saveToStorage();
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('aegis_v5_projects', JSON.stringify(state.projects));
+            renderProjectList();
+        }
+
+        function renderProjectList() {
+            const container = document.getElementById('project-list'); container.innerHTML = '';
+            if(!state.projects.length) { container.innerHTML = '<div class="col-span-full py-20 text-center text-white/10 font-black">NO PROJECTS YET</div>'; return; }
+            state.projects.forEach(p => {
+                const card = document.createElement('div');
+                card.className = "bg-[#0c0c0c] border border-white/5 p-8 rounded-[32px] cursor-pointer group hover:border-[#a3e635]/50 transition";
+                card.onclick = () => loadProject(p.id);
+                card.innerHTML = `
+                    <div class="flex justify-between mb-6">
+                        <div class="w-12 h-12 bg-white/5 rounded-xl flex items-center justify-center group-hover:bg-[#a3e635] group-hover:text-black">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-width="2"/></svg>
+                        </div>
+                    </div>
+                    <h3 class="font-bold text-xl">${p.name}</h3>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // OBJECTS
+        function createEl(type, w, h) {
+            return {
+                id: 'obj_' + Math.random().toString(36).substr(2, 9),
+                name: type.charAt(0).toUpperCase() + type.slice(1) + ' ' + (state.slides[state.currentSlideIndex].elements.length + 1),
+                type, x: 100, y: 100, width: w, height: h, rotation: 0,
+                fillType: 'solid',
+                style: { bg: '#a3e635', color: '#000000', opacity: 1, radius: 0, fontFamily: 'Inter', gradColor: '#000000' },
+                layer: state.slides[state.currentSlideIndex].elements.length + 1,
+                logic: { onClick: 'none', targetSlide: 0 }
+            };
+        }
+
+        function addText() { const el = createEl('text', 300, 80); el.content = "New Text"; state.slides[state.currentSlideIndex].elements.push(el); recordHistory(); render(); }
+        function addShape(s) { const el = createEl('shape', 150, 150); el.shapeType = s; state.slides[state.currentSlideIndex].elements.push(el); recordHistory(); render(); }
+        function addButton() { const el = createEl('button', 200, 55); el.content = "Button"; el.style.bg = "#111"; el.style.color="#fff"; el.style.radius = 12; state.slides[state.currentSlideIndex].elements.push(el); recordHistory(); render(); }
+        function triggerImageUpload() { document.getElementById('image-upload').click(); }
+        function handleImageUpload(input) {
+            if (input.files?.[0]) {
+                const reader = new FileReader();
+                reader.onload = (e) => { const el = createEl('image', 200, 200); el.src = e.target.result; state.slides[state.currentSlideIndex].elements.push(el); recordHistory(); render(); };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function duplicateObject() {
+            if (!state.selectedId) return;
+            const original = state.slides[state.currentSlideIndex].elements.find(e => e.id === state.selectedId);
+            if(!original) return;
+            const clone = JSON.parse(JSON.stringify(original));
+            clone.id = 'obj_' + Math.random().toString(36).substr(2, 9);
+            clone.x += 20; clone.y += 20;
+            state.slides[state.currentSlideIndex].elements.push(clone);
+            state.selectedId = clone.id;
+            recordHistory(); render();
+        }
+
+        function deleteObject() {
+            if (!state.selectedId) return;
+            state.slides[state.currentSlideIndex].elements = state.slides[state.currentSlideIndex].elements.filter(e => e.id !== state.selectedId);
+            state.selectedId = null;
+            recordHistory(); render();
+        }
+
+        // RENDERING
+        function render() {
+            if (!state.slides || state.slides.length === 0) return;
+            const slide = state.slides[state.currentSlideIndex];
+            if (!slide) return;
+            workspace.innerHTML = '';
+            workspace.style.backgroundColor = slide.bg;
+
+            slide.elements.sort((a,b) => a.layer - b.layer).forEach(el => {
+                const dom = document.createElement('div');
+                dom.id = el.id;
+                dom.className = `absolute select-none overflow-visible group ${state.selectedId === el.id ? 'selected-element' : ''}`;
+                
+                let bgStyle = el.style.bg;
+                if(el.fillType === 'gradient') bgStyle = `linear-gradient(135deg, ${el.style.bg}, ${el.style.gradColor})`;
+                if(el.fillType === 'transparent') bgStyle = 'transparent';
+
+                const fontSize = el.height * 0.5;
+
+                Object.assign(dom.style, {
+                    left: el.x + 'px', top: el.y + 'px', width: el.width + 'px', height: el.height + 'px',
+                    transform: `rotate(${el.rotation}deg)`, opacity: el.style.opacity, background: bgStyle,
+                    borderRadius: el.style.radius + 'px', color: el.style.color, zIndex: el.layer,
+                    fontSize: fontSize + 'px', fontWeight: '800', fontFamily: el.style.fontFamily,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center'
+                });
+
+                if(el.type === 'image') dom.innerHTML = `<img src="${el.src}" class="w-full h-full object-cover pointer-events-none">`;
+                else if(el.type !== 'shape') dom.innerText = el.content || "";
+                if(el.shapeType === 'star') dom.classList.add('shape-star');
+
+                dom.onmousedown = (e) => startDragging(e, el);
+
+                if(state.selectedId === el.id) {
+                    ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se'].forEach(dir => {
+                        const h = document.createElement('div'); h.className = `handle handle-${dir}`;
+                        h.onmousedown = (e) => startResizing(e, el, dir);
+                        dom.appendChild(h);
+                    });
+                }
+                workspace.appendChild(dom);
+            });
+
+            renderSlideNav();
+            renderLayers();
+            updateInspector();
+        }
+
+        function updateInspector() {
+            const panel = document.getElementById('inspector-content'); 
+            if (!panel) return;
+            panel.innerHTML = '';
+            
+            if(!state.selectedId) { panel.innerHTML = '<div class="text-center py-10 opacity-10 text-[9px] font-black uppercase tracking-widest">No Selection</div>'; return; }
+
+            const el = state.slides[state.currentSlideIndex].elements.find(x => x.id === state.selectedId);
+            if(!el) return;
+
+            const card = (title) => {
+                const d = document.createElement('div'); d.className = 'inspector-card';
+                d.innerHTML = `<span class="inspector-label">${title}</span>`; return d;
+            };
+
+            const field = (type, label, val, cb) => {
+                const div = document.createElement('div'); div.className = 'mb-4';
+                div.innerHTML = `<label class="text-[9px] text-white/30 mb-1.5 block font-bold">${label}</label>`;
+                const i = document.createElement('input'); 
+                i.type = type; i.value = val; i.className = "w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#a3e635]";
+                i.oninput = (e) => { cb(e.target.value); render(); };
+                i.onchange = () => recordHistory();
+                div.appendChild(i); return div;
+            };
+
+            if (state.inspectorTab === 'style') {
+                const s1 = card('Identity');
+                s1.appendChild(field('text', 'Object Name', el.name || '', v => el.name = v));
+                if(el.type !== 'shape' && el.type !== 'image') s1.appendChild(field('text', 'Content', el.content || '', v => el.content = v));
+                panel.appendChild(s1);
+
+                const s2 = card('Appearance');
+                if(el.type !== 'image' && el.type !== 'shape') {
+                    const fontSel = document.createElement('select');
+                    fontSel.className = "w-full bg-white/10 border border-white/10 rounded-lg px-3 py-2 text-xs text-white mb-4";
+                    ['Inter', 'Space Mono', 'Playfair Display', 'Bebas Neue'].forEach(f => {
+                        fontSel.innerHTML += `<option value="${f}" ${el.style?.fontFamily === f ? 'selected' : ''}>${f}</option>`;
+                    });
+                    fontSel.onchange = (e) => { if(el.style) el.style.fontFamily = e.target.value; recordHistory(); render(); };
+                    s2.appendChild(fontSel);
+                }
+
+                // Fill Logic
+                const fillRow = document.createElement('div'); fillRow.className = "flex rounded-lg overflow-hidden border border-white/10 mb-4";
+                ['solid', 'gradient', 'transparent'].forEach(f => {
+                    const btn = document.createElement('button'); btn.className = `fill-toggle-btn ${el.fillType === f ? 'active' : ''}`;
+                    btn.innerText = f.toUpperCase();
+                    btn.onclick = () => { el.fillType = f; recordHistory(); render(); };
+                    fillRow.appendChild(btn);
+                });
+                s2.appendChild(fillRow);
+
+                if (el.fillType !== 'transparent' && el.style) {
+                    const wheelWrap = document.createElement('div'); wheelWrap.className = 'color-wheel-wrapper';
+                    const wheel = document.createElement('div'); wheel.className = 'color-wheel';
+                    wheel.onmousedown = (e) => {
+                        const picker = (ev) => {
+                            const rect = wheel.getBoundingClientRect();
+                            const x = ev.clientX - rect.left - rect.width/2;
+                            const y = ev.clientY - rect.top - rect.height/2;
+                            const angle = Math.atan2(y, x) * (180 / Math.PI) + 180;
+                            el.style.bg = `hsl(${angle}, 100%, 50%)`;
+                            render();
+                        };
+                        picker(e);
+                        window.onmousemove = picker;
+                        window.onmouseup = () => { window.onmousemove = null; recordHistory(); };
+                    };
+                    wheelWrap.appendChild(wheel);
+                    s2.appendChild(wheelWrap);
+                    
+                    if(el.fillType === 'gradient') {
+                        s2.appendChild(field('color', 'End Color', el.style.gradColor || '#000000', v => el.style.gradColor = v));
+                    }
+                }
+                
+                if (el.style) {
+                    s2.appendChild(field('color', 'Text/Icon Color', el.style.color || '#000000', v => el.style.color = v));
+                    s2.appendChild(field('range', 'Radius', el.style.radius || 0, v => el.style.radius = v));
+                }
+                panel.appendChild(s2);
+            } else {
+                const l1 = card('Interaction');
+                const logicSel = document.createElement('select');
+                logicSel.className = "w-full bg-white/10 border border-white/10 rounded-lg px-3 py-2 text-xs text-white mb-4";
+                logicSel.innerHTML = `<option value="none" ${el.logic?.onClick === 'none' ? 'selected' : ''}>No Action</option><option value="jump" ${el.logic?.onClick === 'jump' ? 'selected' : ''}>Go to Slide</option>`;
+                logicSel.onchange = (e) => { if(el.logic) el.logic.onClick = e.target.value; recordHistory(); render(); };
+                l1.appendChild(logicSel);
+                if(el.logic && el.logic.onClick === 'jump') {
+                    l1.appendChild(field('number', 'Slide Index', (el.logic.targetSlide || 0) + 1, v => el.logic.targetSlide = Math.max(0, parseInt(v)-1)));
+                }
+                panel.appendChild(l1);
+            }
+        }
+
+        // MOUSE & DRAG
+        function startDragging(e, el) {
+            if(e.target.classList.contains('handle')) return;
+            e.stopPropagation(); state.selectedId = el.id; state.isDragging = true; state.dragTarget = el;
+            const r = workspace.getBoundingClientRect();
+            state.dragOffset = { x: e.clientX - r.left - el.x, y: e.clientY - r.top - el.y };
+            window.onmousemove = handleMouseMove;
+            window.onmouseup = () => { state.isDragging = false; recordHistory(); window.onmousemove = null; };
+            render();
+        }
+
+        function startResizing(e, el, dir) {
+            e.stopPropagation(); state.isResizing = true; state.resizeDir = dir; state.dragTarget = el;
+            state.initialRect = { x: el.x, y: el.y, w: el.width, h: el.height, sx: e.clientX, sy: e.clientY };
+            window.onmousemove = handleMouseMove;
+            window.onmouseup = () => { state.isResizing = false; recordHistory(); window.onmousemove = null; };
+        }
+
+        function handleMouseMove(e) {
+            if(!state.dragTarget) return;
+            const r = workspace.getBoundingClientRect();
+            const el = state.dragTarget;
+            if(state.isDragging) {
+                el.x = e.clientX - r.left - state.dragOffset.x;
+                el.y = e.clientY - r.top - state.dragOffset.y;
+            } else if(state.isResizing) {
+                const dx = e.clientX - state.initialRect.sx;
+                const dy = e.clientY - state.initialRect.sy;
+                const dir = state.resizeDir;
+                if (dir.includes('e')) el.width = Math.max(10, state.initialRect.w + dx);
+                if (dir.includes('s')) el.height = Math.max(10, state.initialRect.h + dy);
+                if (dir.includes('w')) { el.width = Math.max(10, state.initialRect.w - dx); el.x = state.initialRect.x + (state.initialRect.w - el.width); }
+                if (dir.includes('n')) { el.height = Math.max(10, state.initialRect.h - dy); el.y = state.initialRect.y + (state.initialRect.h - el.height); }
+            }
+            render();
+        }
+
+        // HELPERS
+        function deselectAll(e) { if(e.target === workspace) { state.selectedId = null; render(); } }
+        function setTab(t) { state.inspectorTab = t; [...document.querySelectorAll('.prop-tab')].forEach(b => b.classList.remove('active')); event.target.classList.add('active'); render(); }
+        function renderLayers() {
+            const container = document.getElementById('layers-list'); 
+            if (!container) return;
+            container.innerHTML = '';
+            if (!state.slides || !state.slides[state.currentSlideIndex]) return;
+            const els = [...state.slides[state.currentSlideIndex].elements].sort((a,b) => b.layer - a.layer);
+            els.forEach(el => {
+                const item = document.createElement('div');
+                item.className = `layer-item ${state.selectedId === el.id ? 'active' : ''}`;
+                item.onclick = () => { state.selectedId = el.id; render(); };
+                item.innerHTML = `<span>${el.name}</span><span class="opacity-20 text-[8px]">${el.type.toUpperCase()}</span>`;
+                container.appendChild(item);
+            });
+        }
+
+        function renderSlideNav() {
+            const container = document.getElementById('slides-timeline'); 
+            if (!container) return;
+            container.innerHTML = '';
+            state.slides.forEach((s, i) => {
+                const div = document.createElement('div');
+                div.className = `min-w-[100px] h-[60px] rounded-xl border-2 cursor-pointer transition ${state.currentSlideIndex === i ? 'border-[#a3e635]' : 'border-white/5 bg-white/5'}`;
+                div.style.background = s.bg;
+                div.onclick = () => { state.currentSlideIndex = i; state.selectedId = null; render(); };
+                container.appendChild(div);
+            });
+        }
+
+        function addSlide() { state.slides.push({ id: Date.now(), elements: [], bg: '#ffffff' }); state.currentSlideIndex = state.slides.length - 1; state.selectedId = null; recordHistory(); render(); }
+        function startImgame() { document.getElementById('imgame-overlay').classList.remove('hidden'); playSlide(state.currentSlideIndex); }
+        function playSlide(idx) {
+            const stage = document.getElementById('imgame-stage'); const slide = state.slides[idx];
+            if(!slide) return; stage.innerHTML = ''; stage.style.backgroundColor = slide.bg; stage.style.width = '800px'; stage.style.height = '450px';
+            slide.elements.forEach(el => {
+                const dom = document.createElement('div');
+                dom.className = "absolute flex items-center justify-center";
+                let bgStyle = el.style?.bg;
+                if(el.fillType === 'gradient' && el.style) bgStyle = `linear-gradient(135deg, ${el.style.bg}, ${el.style.gradColor})`;
+                if(el.fillType === 'transparent') bgStyle = 'transparent';
+                Object.assign(dom.style, {
+                    left: el.x + 'px', top: el.y + 'px', width: el.width + 'px', height: el.height + 'px',
+                    transform: `rotate(${el.rotation}deg)`, background: bgStyle, borderRadius: (el.style?.radius || 0) + 'px', 
+                    color: el.style?.color || '#000', fontSize: (el.height * 0.5) + 'px', fontFamily: el.style?.fontFamily || 'Inter', fontWeight: '800'
+                });
+                if(el.type === 'image') dom.innerHTML = `<img src="${el.src}" style="width:100%;height:100%;object-fit:cover;">`;
+                else if(el.type !== 'shape') dom.innerText = el.content || "";
+                if(el.shapeType === 'star') dom.classList.add('shape-star');
+                if(el.logic && el.logic.onClick === 'jump') { dom.style.cursor = 'pointer'; dom.onclick = () => playSlide(el.logic.targetSlide); }
+                stage.appendChild(dom);
+            });
+        }
+        function exitImgame() { document.getElementById('imgame-overlay').classList.add('hidden'); }
+        function exitEditor() { saveProject(); document.getElementById('editor-ui').classList.add('hidden'); }
+
+        // Context Menu Event
+        document.addEventListener('contextmenu', (e) => {
+            const elDom = e.target.closest('.absolute');
+            if (elDom && elDom.id && elDom.id.startsWith('obj_')) {
+                e.preventDefault();
+                state.selectedId = elDom.id;
+                render();
+                contextMenu.style.left = e.clientX + 'px'; contextMenu.style.top = e.clientY + 'px';
+                contextMenu.classList.remove('hidden');
+            } else { contextMenu.classList.add('hidden'); }
+        });
+        document.addEventListener('click', () => contextMenu.classList.add('hidden'));
+
+        // Shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key === 'z') undo();
+                if (e.key === 'y') redo();
+                if (e.key === 'd') { e.preventDefault(); duplicateObject(); }
+            }
+            if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement.tagName !== 'INPUT') deleteObject();
+        });
+
+        window.onload = () => renderProjectList();
+    </script>
+</body>
+</html>
